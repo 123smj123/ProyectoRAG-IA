@@ -10,10 +10,18 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
 
+    database_url: str = "postgresql+psycopg://app:app_password@localhost:5432/assistant"
+
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_embedding_model: str = "bge-m3"
+    embedding_dimension: int = 1024
+    embedding_batch_size: int = 16
+
     upload_dir: Path = Path("data/uploads")
     max_upload_size_mb: int = 20
     chunk_size: int = 700
     chunk_overlap: int = 100
+    retrieval_top_k: int = 5
 
     @model_validator(mode="after")
     def check_chunk_settings(self) -> "Settings":

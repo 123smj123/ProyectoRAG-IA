@@ -17,7 +17,6 @@ class Chunk(BaseModel):
 class DocumentUploadResponse(BaseModel):
     id: UUID
     filename: str
+    status: str
     page_count: int
     chunk_count: int
-    pages: list[PageText]
-    chunks: list[Chunk]

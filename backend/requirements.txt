@@ -3,7 +3,8 @@ uvicorn[standard]
 pydantic-settings
 python-multipart
 pymupdf
-sqlalquemy
+sqlalchemy
 psycopg[binary]
 pgvector
 alembic
+httpx
