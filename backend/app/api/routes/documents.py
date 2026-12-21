@@ -9,7 +9,7 @@ from app.services.pdf_extractor import PdfExtractionError, extract_pages
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-CHUNK_SIZE = 1024 * 1024
+READ_BLOCK_SIZE = 1024 * 1024
 
 
 @router.post("", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
@@ -17,7 +17,7 @@ async def upload_document(file: UploadFile) -> DocumentUploadResponse:
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
 
     data = bytearray()
-    while chunk := await file.read(CHUNK_SIZE):
+    while chunk := await file.read(READ_BLOCK_SIZE):
         data.extend(chunk)
         if len(data) > max_bytes:
             raise HTTPException(
@@ -29,8 +29,7 @@ async def upload_document(file: UploadFile) -> DocumentUploadResponse:
     if not data.startswith(b"%PDF-"):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "El archivo no es un PDF.")
 
-    document_id = uuid.uuid4()
-        # Primero validamos que el PDF se pueda leer; solo entonces lo guardamos en disco
+    # Primero validamos que el PDF se pueda leer; solo entonces lo guardamos en disco
     try:
         pages = extract_pages(bytes(data))
     except PdfExtractionError as exc:

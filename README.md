@@ -15,6 +15,7 @@ npm run dev
 #### Backend:
 
 ```bash
+cd backend
 python -m venv C:\venvs\ragia
 C:\venvs\ragia\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
