@@ -17,8 +17,18 @@ class SearchHit:
     distance: float
 
 
-def create_document(db: Session, document_id: uuid.UUID, filename: str, stored: str) -> Document:
-    document = Document(id=document_id, filename=filename, stored_filename=stored)
+def find_processed_by_hash(db: Session, file_hash: str) -> Document | None:
+    return db.scalars(
+        select(Document).where(Document.file_hash == file_hash, Document.status == "processed")
+    ).first()
+
+
+def create_document(
+    db: Session, document_id: uuid.UUID, filename: str, stored: str, file_hash: str
+) -> Document:
+    document = Document(
+        id=document_id, filename=filename, stored_filename=stored, file_hash=file_hash
+    )
     db.add(document)
     db.commit()
     return document

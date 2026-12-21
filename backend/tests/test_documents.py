@@ -82,3 +82,14 @@ def test_embedding_failure_marks_document_failed(client: TestClient, db: Session
     document = db.scalars(select(Document)).one()
     assert document.status == "failed"
     assert db.scalar(select(func.count()).select_from(DocumentChunk)) == 0
+
+
+def test_rejects_duplicate_pdf(client: TestClient, db: Session, tmp_path: Path):
+    pdf = make_pdf(["Hola mundo"])
+    assert upload(client, pdf).status_code == 201
+
+    response = upload(client, pdf, "copia.pdf")
+
+    assert response.status_code == 409
+    assert db.scalar(select(func.count()).select_from(Document)) == 1
+    assert len(list(tmp_path.glob("*.pdf"))) == 1

@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
@@ -32,6 +33,15 @@ def upload_document(
                 f"El archivo supera el máximo de {settings.max_upload_size_mb} MB.",
             )
 
+    # Evitamos duplicados: el mismo PDF subido dos veces contaminaría la búsqueda
+    file_hash = hashlib.sha256(data).hexdigest()
+    existing = repo.find_processed_by_hash(db, file_hash)
+    if existing is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Este documento ya está subido (id {existing.id}).",
+        )
+
     # Validamos por contenido, no por extensión ni por Content-Type
     if not data.startswith(b"%PDF-"):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "El archivo no es un PDF.")
@@ -54,8 +64,9 @@ def upload_document(
     UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
     (UPLOAD_PATH / stored_name).write_bytes(data)
 
-    document = repo.create_document(db, document_id, file.filename or "document.pdf", stored_name)
-
+    document = repo.create_document(
+        db, document_id, file.filename or "document.pdf", stored_name, file_hash
+    )
     try:
         vectors = embedder.embed([c.text for c in chunks])
         repo.save_chunks(

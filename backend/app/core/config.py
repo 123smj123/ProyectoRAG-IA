@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://localhost:11434"
     ollama_embedding_model: str = "bge-m3"
+    ollama_chat_model: str = "qwen2.5:3b"
     embedding_dimension: int = 1024
     embedding_batch_size: int = 16
 
@@ -22,6 +23,9 @@ class Settings(BaseSettings):
     chunk_size: int = 700
     chunk_overlap: int = 100
     retrieval_top_k: int = 5
+    max_distance: float = 0.6
+    chat_temperature: float = 0.2
+    chat_timeout: float = 300.0
 
     @model_validator(mode="after")
     def check_chunk_settings(self) -> "Settings":

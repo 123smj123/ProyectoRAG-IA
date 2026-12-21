@@ -8,10 +8,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import models  # noqa: F401  (registra las tablas)
-from app.api.deps import get_db, get_embedder
+from app.api.deps import get_chat_provider, get_db, get_embedder
 from app.core.config import settings
 from app.db.base import Base
 from app.main import app
+from app.services.chat import ChatError
 from app.services.embeddings import EmbeddingError
 
 TEST_DB_URL = make_url(settings.database_url).set(database="assistant_test")
@@ -40,6 +41,26 @@ class BrokenEmbedder:
         raise EmbeddingError("Ollama no disponible")
 
 
+class FakeChat:
+    """Modelo de chat falso: guarda los prompts recibidos y devuelve una respuesta fija."""
+
+    model_name = "fake-chat"
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    def generate(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        return "Respuesta de prueba [1]"
+
+
+class BrokenChat:
+    model_name = "broken-chat"
+
+    def generate(self, system: str, user: str) -> str:
+        raise ChatError("Modelo no disponible")
+
+
 @pytest.fixture(scope="session")
 def engine():
     engine = create_engine(TEST_DB_URL)
@@ -62,11 +83,19 @@ def db(engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db: Session, tmp_path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def fake_chat() -> FakeChat:
+    return FakeChat()
+
+
+@pytest.fixture
+def client(
+    db: Session, tmp_path, monkeypatch: pytest.MonkeyPatch, fake_chat: FakeChat
+) -> Iterator[TestClient]:
     from app.api.routes import documents
 
     monkeypatch.setattr(documents, "UPLOAD_PATH", tmp_path)
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    app.dependency_overrides[get_chat_provider] = lambda: fake_chat
     yield TestClient(app)
     app.dependency_overrides.clear()
