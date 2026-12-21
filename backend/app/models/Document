@@ -1,0 +1,2 @@
+from pgvector.sqlalchemy import Vector
+embedding: Mapped[list[float]] = mapped_column(Vector(1024))  # dimensión del modelo elegido
