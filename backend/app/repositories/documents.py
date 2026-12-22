@@ -23,6 +23,19 @@ def find_processed_by_hash(db: Session, file_hash: str) -> Document | None:
     ).first()
 
 
+def list_documents(db: Session) -> list[Document]:
+    return list(db.scalars(select(Document).order_by(Document.created_at.desc())))
+
+
+def get_document(db: Session, document_id: uuid.UUID) -> Document | None:
+    return db.get(Document, document_id)
+
+
+def delete_document(db: Session, document: Document) -> None:
+    db.delete(document)  # los chunks se borran por ON DELETE CASCADE
+    db.commit()
+
+
 def create_document(
     db: Session, document_id: uuid.UUID, filename: str, stored: str, file_hash: str
 ) -> Document:

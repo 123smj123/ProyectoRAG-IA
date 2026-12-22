@@ -93,3 +93,36 @@ def test_rejects_duplicate_pdf(client: TestClient, db: Session, tmp_path: Path):
     assert response.status_code == 409
     assert db.scalar(select(func.count()).select_from(Document)) == 1
     assert len(list(tmp_path.glob("*.pdf"))) == 1
+
+
+def test_list_documents_returns_newest_first(client: TestClient):
+    upload(client, make_pdf(["Primero"]), "a.pdf")
+    upload(client, make_pdf(["Segundo"]), "b.pdf")
+
+    response = client.get("/api/v1/documents")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [d["filename"] for d in body] == ["b.pdf", "a.pdf"]
+    assert body[0]["status"] == "processed"
+    assert body[0]["chunk_count"] == 1
+
+
+def test_delete_document_removes_row_chunks_and_file(
+    client: TestClient, db: Session, tmp_path: Path
+):
+    document_id = upload(client, make_pdf(["Hola mundo"])).json()["id"]
+    assert len(list(tmp_path.glob("*.pdf"))) == 1
+
+    response = client.delete(f"/api/v1/documents/{document_id}")
+
+    assert response.status_code == 204
+    assert db.scalar(select(func.count()).select_from(Document)) == 0
+    assert db.scalar(select(func.count()).select_from(DocumentChunk)) == 0
+    assert list(tmp_path.glob("*.pdf")) == []
+
+
+def test_delete_unknown_document_returns_404(client: TestClient):
+    response = client.delete("/api/v1/documents/00000000-0000-0000-0000-000000000000")
+
+    assert response.status_code == 404

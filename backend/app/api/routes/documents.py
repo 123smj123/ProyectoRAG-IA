@@ -1,12 +1,13 @@
 import hashlib
 import uuid
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 
 from app.api.deps import DbSession, Embedder
 from app.core.config import UPLOAD_PATH, settings
 from app.repositories import documents as repo
-from app.schemas.documents import DocumentUploadResponse
+from app.schemas.documents import DocumentSummary, DocumentUploadResponse
 from app.services.chunker import chunk_pages
 from app.services.embeddings import EmbeddingError
 from app.services.pdf_extractor import PdfExtractionError, extract_pages
@@ -87,3 +88,20 @@ def upload_document(
         page_count=document.page_count,
         chunk_count=document.chunk_count,
     )
+
+
+@router.get("", response_model=list[DocumentSummary])
+def list_documents(db: DbSession) -> list[DocumentSummary]:
+    return [
+        DocumentSummary.model_validate(d, from_attributes=True) for d in repo.list_documents(db)
+    ]
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: UUID, db: DbSession) -> None:
+    document = repo.get_document(db, document_id)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Documento no encontrado.")
+    stored_name = document.stored_filename
+    repo.delete_document(db, document)
+    (UPLOAD_PATH / stored_name).unlink(missing_ok=True)
